@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Bãi Đỗ Xe Thông Minh - Mô Phỏng</title>
+    <meta name="description" content="Mô phỏng hệ thống bãi đỗ xe thông minh sử dụng STM32 Nucleo, RFID, cảm biến và servo">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Header -->
+    <header id="main-header">
+        <div class="header-content">
+            <div class="header-icon">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                    <rect x="2" y="2" width="36" height="36" rx="8" stroke="url(#grad1)" stroke-width="2.5" fill="none"/>
+                    <text x="20" y="27" text-anchor="middle" fill="url(#grad1)" font-size="20" font-weight="800" font-family="Inter">P</text>
+                    <defs><linearGradient id="grad1" x1="0" y1="0" x2="40" y2="40"><stop stop-color="#00d4ff"/><stop offset="1" stop-color="#00ff88"/></linearGradient></defs>
+                </svg>
+            </div>
+            <div>
+                <h1>Hệ Thống Bãi Đỗ Xe Thông Minh</h1>
+                <p class="subtitle">STM32 NUCLEO-F401RE • RFID • Sensor Simulation</p>
+            </div>
+            <div class="system-status" id="systemStatus">
+                <span class="status-dot"></span>
+                <span>ONLINE</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Top Row: STM32 Board + LCD -->
+        <div class="top-row">
+            <!-- STM32 Board -->
+            <section class="panel stm32-panel" id="stm32Panel">
+                <h2><span class="icon">🔧</span> STM32 NUCLEO-F401RE</h2>
+                <div class="stm32-board">
+                    <div class="board-visual">
+                        <div class="chip">
+                            <span>STM32</span>
+                            <span class="chip-sub">F401RE</span>
+                        </div>
+                        <div class="pin-row top-pins">
+                            <div class="pin active" title="GPIO">GPIO</div>
+                            <div class="pin active" title="SPI (RFID)">SPI</div>
+                            <div class="pin active" title="I2C (LCD)">I2C</div>
+                        </div>
+                        <div class="pin-row bottom-pins">
+                            <div class="pin active" title="PWM (Servo)">PWM</div>
+                            <div class="pin active" title="ADC (Gas)">ADC</div>
+                            <div class="pin active" title="UART">UART</div>
+                        </div>
+                    </div>
+                    <div class="board-status">
+                        <div class="status-item">
+                            <span class="label">Trạng thái</span>
+                            <span class="value" id="boardState">IDLE</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="label">Counter</span>
+                            <span class="value" id="counterDisplay">0</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="label">Available</span>
+                            <span class="value" id="availableDisplay">6</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- LCD Display -->
+            <section class="panel lcd-panel">
+                <h2><span class="icon">📺</span> LCD 20x4 (I2C)</h2>
+                <div class="lcd-container">
+                    <div class="lcd-screen" id="lcdScreen">
+                        <div class="lcd-line" id="lcdLine1">  Parking System  </div>
+                        <div class="lcd-line" id="lcdLine2">   Available: 6    </div>
+                        <div class="lcd-line" id="lcdLine3">                    </div>
+                        <div class="lcd-line" id="lcdLine4">  Status: READY   </div>
+                    </div>
+                    <div class="lcd-label">LCD 20x4 - I2C Address: 0x27</div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Main Parking Area -->
+        <div class="parking-area">
+            <!-- Entry Gate -->
+            <section class="panel gate-panel entry-gate" id="entryGatePanel">
+                <h2><span class="icon">🚗➡️</span> Cổng Vào</h2>
+                <div class="gate-content">
+                    <!-- IR Sensor 1 -->
+                    <div class="sensor-row">
+                        <div class="sensor ir-sensor" id="irSensor1">
+                            <div class="sensor-icon">📡</div>
+                            <div class="sensor-info">
+                                <span class="sensor-name">IR Sensor 1</span>
+                                <span class="sensor-status" id="ir1Status">Không phát hiện</span>
+                            </div>
+                            <div class="sensor-led" id="ir1Led"></div>
+                        </div>
+                    </div>
+
+                    <!-- Barrier -->
+                    <div class="barrier-container" id="entryBarrier">
+                        <div class="barrier-post"></div>
+                        <div class="barrier-arm" id="entryBarrierArm">
+                            <div class="barrier-stripe"></div>
+                            <div class="barrier-stripe"></div>
+                            <div class="barrier-stripe"></div>
+                        </div>
+                        <div class="barrier-label">Servo MG996R</div>
+                    </div>
+
+                    <!-- RFID Reader -->
+                    <div class="rfid-reader" id="rfidReader">
+                        <div class="rfid-icon">💳</div>
+                        <div class="rfid-info">
+                            <span class="rfid-name">RFID MFRC522</span>
+                            <span class="rfid-status" id="rfidStatus">Sẵn sàng</span>
+                        </div>
+                        <div class="rfid-led" id="rfidLed"></div>
+                    </div>
+
+                    <!-- LED Indicators -->
+                    <div class="led-row">
+                        <div class="led-indicator">
+                            <div class="led green-led" id="entryGreenLed"></div>
+                            <span>Xanh</span>
+                        </div>
+                        <div class="led-indicator">
+                            <div class="led red-led" id="entryRedLed"></div>
+                            <span>Đỏ</span>
+                        </div>
+                    </div>
+
+                    <!-- IR Sensor 2 (After barrier) -->
+                    <div class="sensor-row">
+                        <div class="sensor ir-sensor" id="irSensor2">
+                            <div class="sensor-icon">📡</div>
+                            <div class="sensor-info">
+                                <span class="sensor-name">IR Sensor 2</span>
+                                <span class="sensor-status" id="ir2Status">Không phát hiện</span>
+                            </div>
+                            <div class="sensor-led" id="ir2Led"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Entry Controls -->
+                <div class="gate-controls">
+                    <button class="btn btn-primary" id="btnCarArrive" onclick="carArrive('entry')">
+                        <span>🚗</span> Xe đến cổng vào
+                    </button>
+                    <button class="btn btn-success" id="btnValidCard" onclick="scanCard(true)" disabled>
+                        <span>💳</span> Quét thẻ hợp lệ
+                    </button>
+                    <button class="btn btn-danger" id="btnInvalidCard" onclick="scanCard(false)" disabled>
+                        <span>🚫</span> Quét thẻ không hợp lệ
+                    </button>
+                    <button class="btn btn-warning" id="btnCarPass" onclick="carPassThrough('entry')" disabled>
+                        <span>✅</span> Xe đi qua rào
+                    </button>
+                </div>
+            </section>
+
+            <!-- Parking Lot -->
+            <section class="panel parking-lot-panel">
+                <h2><span class="icon">🅿️</span> Bãi Đỗ Xe (6 Slot)</h2>
+                <div class="parking-lot" id="parkingLot">
+                    <div class="parking-row">
+                        <div class="parking-slot" id="slot1" onclick="toggleSlot(1)">
+                            <div class="slot-number">S1</div>
+                            <div class="slot-car" id="slotCar1">🚗</div>
+                            <div class="slot-sensor">
+                                <div class="slot-led" id="slotLed1"></div>
+                                <span>IR</span>
+                            </div>
+                        </div>
+                        <div class="parking-slot" id="slot2" onclick="toggleSlot(2)">
+                            <div class="slot-number">S2</div>
+                            <div class="slot-car" id="slotCar2">🚗</div>
+                            <div class="slot-sensor">
+                                <div class="slot-led" id="slotLed2"></div>
+                                <span>IR</span>
+                            </div>
+                        </div>
+                        <div class="parking-slot" id="slot3" onclick="toggleSlot(3)">
+                            <div class="slot-number">S3</div>
+                            <div class="slot-car" id="slotCar3">🚗</div>
+                            <div class="slot-sensor">
+                                <div class="slot-led" id="slotLed3"></div>
+                                <span>IR</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="parking-lane">
+                        <div class="lane-arrow">⬅️</div>
+                        <span>Làn di chuyển</span>
+                        <div class="lane-arrow">➡️</div>
+                    </div>
+                    <div class="parking-row">
+                        <div class="parking-slot" id="slot4" onclick="toggleSlot(4)">
+                            <div class="slot-number">S4</div>
+                            <div class="slot-car" id="slotCar4">🚗</div>
+                            <div class="slot-sensor">
+                                <div class="slot-led" id="slotLed4"></div>
+                                <span>IR</span>
+                            </div>
+                        </div>
+                        <div class="parking-slot" id="slot5" onclick="toggleSlot(5)">
+                            <div class="slot-number">S5</div>
+                            <div class="slot-car" id="slotCar5">🚗</div>
+                            <div class="slot-sensor">
+                                <div class="slot-led" id="slotLed5"></div>
+                                <span>IR</span>
+                            </div>
+                        </div>
+                        <div class="parking-slot" id="slot6" onclick="toggleSlot(6)">
+                            <div class="slot-number">S6</div>
+                            <div class="slot-car" id="slotCar6">🚗</div>
+                            <div class="slot-sensor">
+                                <div class="slot-led" id="slotLed6"></div>
+                                <span>IR</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="lot-stats">
+                    <div class="stat">
+                        <span class="stat-label">Tổng slot</span>
+                        <span class="stat-value">6</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Đã đỗ</span>
+                        <span class="stat-value" id="occupiedCount">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Còn trống</span>
+                        <span class="stat-value highlight" id="freeCount">6</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Exit Gate -->
+            <section class="panel gate-panel exit-gate" id="exitGatePanel">
+                <h2><span class="icon">⬅️🚗</span> Cổng Ra</h2>
+                <div class="gate-content">
+                    <div class="sensor-row">
+                        <div class="sensor ir-sensor" id="irSensor3">
+                            <div class="sensor-icon">📡</div>
+                            <div class="sensor-info">
+                                <span class="sensor-name">IR Sensor 3</span>
+                                <span class="sensor-status" id="ir3Status">Không phát hiện</span>
+                            </div>
+                            <div class="sensor-led" id="ir3Led"></div>
+                        </div>
+                    </div>
+
+                    <div class="barrier-container" id="exitBarrier">
+                        <div class="barrier-post"></div>
+                        <div class="barrier-arm" id="exitBarrierArm">
+                            <div class="barrier-stripe"></div>
+                            <div class="barrier-stripe"></div>
+                            <div class="barrier-stripe"></div>
+                        </div>
+                        <div class="barrier-label">Servo MG996R</div>
+                    </div>
+
+                    <div class="rfid-reader" id="rfidReaderExit">
+                        <div class="rfid-icon">💳</div>
+                        <div class="rfid-info">
+                            <span class="rfid-name">RFID MFRC522</span>
+                            <span class="rfid-status" id="rfidStatusExit">Sẵn sàng</span>
+                        </div>
+                        <div class="rfid-led" id="rfidLedExit"></div>
+                    </div>
+
+                    <div class="led-row">
+                        <div class="led-indicator">
+                            <div class="led green-led" id="exitGreenLed"></div>
+                            <span>Xanh</span>
+                        </div>
+                        <div class="led-indicator">
+                            <div class="led red-led" id="exitRedLed"></div>
+                            <span>Đỏ</span>
+                        </div>
+                    </div>
+
+                    <div class="sensor-row">
+                        <div class="sensor ir-sensor" id="irSensor4">
+                            <div class="sensor-icon">📡</div>
+                            <div class="sensor-info">
+                                <span class="sensor-name">IR Sensor 4</span>
+                                <span class="sensor-status" id="ir4Status">Không phát hiện</span>
+                            </div>
+                            <div class="sensor-led" id="ir4Led"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="gate-controls">
+                    <button class="btn btn-primary" id="btnCarExit" onclick="carArrive('exit')">
+                        <span>🚗</span> Xe đến cổng ra
+                    </button>
+                    <button class="btn btn-success" id="btnExitValidCard" onclick="scanCardExit()" disabled>
+                        <span>💳</span> Quét thẻ ra
+                    </button>
+                    <button class="btn btn-warning" id="btnCarPassExit" onclick="carPassThrough('exit')" disabled>
+                        <span>✅</span> Xe đi qua rào
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Bottom Row: Safety + Log -->
+        <div class="bottom-row">
+            <!-- Safety Monitoring -->
+            <section class="panel safety-panel" id="safetyPanel">
+                <h2><span class="icon">🛡️</span> Giám Sát An Toàn</h2>
+                <div class="safety-grid">
+                    <!-- Gas Sensor -->
+                    <div class="safety-card" id="gasCard">
+                        <div class="safety-header">
+                            <span class="safety-icon">🔥</span>
+                            <span class="safety-title">Khí Gas (MQ-2)</span>
+                        </div>
+                        <div class="safety-value">
+                            <span id="gasValue">120</span>
+                            <span class="unit">ppm</span>
+                        </div>
+                        <div class="safety-bar">
+                            <div class="safety-bar-fill" id="gasBar" style="width: 12%"></div>
+                        </div>
+                        <div class="safety-threshold">Ngưỡng: 500 ppm</div>
+                        <input type="range" min="0" max="1000" value="120" class="sensor-slider" id="gasSlider" oninput="updateGas(this.value)">
+                    </div>
+
+                    <!-- Temperature -->
+                    <div class="safety-card" id="tempCard">
+                        <div class="safety-header">
+                            <span class="safety-icon">🌡️</span>
+                            <span class="safety-title">Nhiệt Độ (DHT22)</span>
+                        </div>
+                        <div class="safety-value">
+                            <span id="tempValue">28</span>
+                            <span class="unit">°C</span>
+                        </div>
+                        <div class="safety-bar">
+                            <div class="safety-bar-fill temp-bar" id="tempBar" style="width: 28%"></div>
+                        </div>
+                        <div class="safety-threshold">Ngưỡng: 50°C</div>
+                        <input type="range" min="0" max="100" value="28" class="sensor-slider" id="tempSlider" oninput="updateTemp(this.value)">
+                    </div>
+
+                    <!-- Vibration -->
+                    <div class="safety-card" id="vibrationCard">
+                        <div class="safety-header">
+                            <span class="safety-icon">📳</span>
+                            <span class="safety-title">Rung Động (SW-420)</span>
+                        </div>
+                        <div class="safety-value">
+                            <span id="vibrationValue">Bình thường</span>
+                        </div>
+                        <button class="btn btn-danger vibration-btn" id="btnVibration" onclick="triggerVibration()">
+                            ⚠️ Mô phỏng rung động mạnh
+                        </button>
+                    </div>
+
+                    <!-- Ultrasonic -->
+                    <div class="safety-card" id="ultrasonicCard">
+                        <div class="safety-header">
+                            <span class="safety-icon">📐</span>
+                            <span class="safety-title">Siêu Âm (HC-SR04)</span>
+                        </div>
+                        <div class="safety-value">
+                            <span id="ultrasonicValue">150</span>
+                            <span class="unit">cm</span>
+                        </div>
+                        <div class="safety-threshold">Dùng đo khoảng cách xe</div>
+                    </div>
+                </div>
+
+                <!-- Buzzer -->
+                <div class="buzzer-container" id="buzzerContainer">
+                    <div class="buzzer" id="buzzer">
+                        <span>🔔</span>
+                    </div>
+                    <span class="buzzer-label" id="buzzerLabel">Buzzer: TẮT</span>
+                </div>
+
+                <!-- Emergency Button -->
+                <div class="emergency-section">
+                    <button class="btn btn-emergency" id="btnEmergency" onclick="toggleEmergency()">
+                        🚨 CHẾ ĐỘ KHẨN CẤP
+                    </button>
+                    <button class="btn btn-reset" id="btnReset" onclick="resetSystem()" style="display:none">
+                        🔄 RESET HỆ THỐNG
+                    </button>
+                </div>
+            </section>
+
+            <!-- Event Log -->
+            <section class="panel log-panel">
+                <h2><span class="icon">📋</span> Nhật Ký Sự Kiện (UART Debug)</h2>
+                <div class="log-container" id="logContainer">
+                    <div class="log-entry log-info">
+                        <span class="log-time">--:--:--</span>
+                        <span class="log-msg">[SYSTEM] Hệ thống sẵn sàng. Chào mừng đến bãi đỗ xe thông minh.</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary" onclick="clearLog()">🗑️ Xóa log</button>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <p>Mô phỏng Hệ Thống Bãi Đỗ Xe Thông Minh • STM32 NUCLEO-F401RE</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
